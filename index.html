@@ -5,15 +5,15 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Lista della Spesa</title>
     <script src="https://cdn.tailwindcss.com"></script>
-    <script crossorigin src="https://unpkg.com/react@18/umd/react.development.js"></script>
-    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
-    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react@18.3.1/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone@7.24.7/babel.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
   </head>
   <body class="bg-gray-50">
     <div id="root"></div>
 
-    <script type="text/babel">
+    <script type="text/babel" data-presets="react">
       const { useState, useMemo, useEffect, useRef, useCallback } = React;
 
       // localStorage keys — versioned to avoid conflicts with old data
@@ -74,18 +74,38 @@
 
       // ─── Parse a CSV text into array-of-arrays ────────────────────────────────
       const csvToRows = (text) => {
-        const splitLine = (line) => {
-          const result = [];
-          let inQ = false, cur = '';
-          for (const ch of line) {
-            if (ch === '"') { inQ = !inQ; }
-            else if (ch === ',' && !inQ) { result.push(cur); cur = ''; }
-            else { cur += ch; }
+        const rows = [];
+        let row = [];
+        let value = '';
+        let inQuotes = false;
+
+        for (let i = 0; i < text.length; i++) {
+          const char = text[i];
+
+          if (char === '"') {
+            if (inQuotes && text[i + 1] === '"') {
+              value += '"';
+              i++;
+            } else {
+              inQuotes = !inQuotes;
+            }
+          } else if (char === ',' && !inQuotes) {
+            row.push(value);
+            value = '';
+          } else if ((char === '\n' || char === '\r') && !inQuotes) {
+            if (char === '\r' && text[i + 1] === '\n') i++;
+            row.push(value);
+            if (row.some(cell => cell.trim() !== '')) rows.push(row);
+            row = [];
+            value = '';
+          } else {
+            value += char;
           }
-          result.push(cur);
-          return result.map(v => v.replace(/^"|"$/g, '').replace(/\r$/, ''));
-        };
-        return text.split('\n').filter(l => l.trim()).map(splitLine);
+        }
+
+        row.push(value);
+        if (row.some(cell => cell.trim() !== '')) rows.push(row);
+        return rows;
       };
 
       // ─── Main App ─────────────────────────────────────────────────────────────
